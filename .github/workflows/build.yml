@@ -16,19 +16,25 @@ jobs:
       - name: Install build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang ldid xz-utils git
+          sudo apt-get install -y clang xz-utils git curl
+
+      - name: Install ldid (theos prebuilt)
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
+          sudo chmod +x /usr/local/bin/ldid
+          ldid -V || true
 
       - name: Download iOS SDK (theos/sdks)
         run: |
           git clone --depth 1 https://github.com/theos/sdks.git ~/sdks
           ls ~/sdks
 
-      - name: Build osxcross-compatible cctools (ld64) via theos toolchain
+      - name: Download theos Linux toolchain
         run: |
           mkdir -p ~/toolchain && cd ~/toolchain
           curl -fsSL -o tc.tar.xz https://github.com/theos/toolchain_linux/releases/download/2024-05-02/toolchain_linux_x86_64.tar.xz
           tar -xf tc.tar.xz
-          ls
+          find . -name "clang" -type f
 
       - name: Compile dylib
         run: |
@@ -48,7 +54,7 @@ jobs:
             XKVIPTweak.m
           ldid -S libXKVIPTweak.dylib
           file libXKVIPTweak.dylib
-          otool -hv libXKVIPTweak.dylib | head -20 || true
+          ls -la libXKVIPTweak.dylib
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
