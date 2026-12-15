@@ -1,7 +1,4 @@
-name: Build XKVIPTweak (iOS dylib)
-
-# macOS runner 自带完整 Xcode + iPhoneOS SDK，可直接编译 iOS tweak dylib
-# 触发：push 到任意分支，或在 Actions 页面手动点 Run workflow
+name: Build XKVIPTweak (Linux cross-compile)
 
 on:
   push:
@@ -10,43 +7,48 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14          # arm64 runner，自带 Xcode 15+/16
-    timeout-minutes: 15
-
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show Xcode / SDK
+      - name: Install build deps
         run: |
-          xcode-select -p
-          xcrun --sdk iphoneos --show-sdk-version
-          xcrun --sdk iphoneos --show-sdkpath
+          sudo apt-get update
+          sudo apt-get install -y clang ldid xz-utils git
 
-      - name: Install ldid (fake code-sign)
-        run: brew install ldid
+      - name: Download iOS SDK (theos/sdks)
+        run: |
+          git clone --depth 1 https://github.com/theos/sdks.git ~/sdks
+          ls ~/sdks
 
-      - name: Compile dylib (arm64, min iOS 15.0)
+      - name: Build osxcross-compatible cctools (ld64) via theos toolchain
+        run: |
+          mkdir -p ~/toolchain && cd ~/toolchain
+          curl -fsSL -o tc.tar.xz https://github.com/theos/toolchain_linux/releases/download/2024-05-02/toolchain_linux_x86_64.tar.xz
+          tar -xf tc.tar.xz
+          ls
+
+      - name: Compile dylib
         run: |
           set -euo pipefail
-          SDK=$(xcrun --sdk iphoneos --show-sdkpath)
-          xcrun -sdk iphoneos clang \
-            -arch arm64 \
+          TC=~/toolchain
+          SDK=$(find ~/sdks -maxdepth 1 -name "iPhoneOS*.sdk" | head -1)
+          echo "SDK=$SDK"
+          CLANG=$(find $TC -name "clang" -type f | head -1)
+          echo "CLANG=$CLANG"
+          $CLANG -arch arm64 \
             -isysroot "$SDK" \
             -miphoneos-version-min=15.0 \
             -dynamiclib \
             -framework Foundation \
-            -compatibility_version 1.0 \
-            -current_version 1.0 \
             -install_name "/usr/lib/libXKVIPTweak.dylib" \
             -o libXKVIPTweak.dylib \
             XKVIPTweak.m
           ldid -S libXKVIPTweak.dylib
-          echo "--- artifact ---"
-          ls -lh libXKVIPTweak.dylib
           file libXKVIPTweak.dylib
-          echo "--- entropy / arch ---"
-          otool -hv libXKVIPTweak.dylib | head -20
+          otool -hv libXKVIPTweak.dylib | head -20 || true
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
@@ -55,9 +57,3 @@ jobs:
           path: libXKVIPTweak.dylib
           retention-days: 30
           if-no-files-found: error
-
-      - name: Upload to Release (on tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: libXKVIPTweak.dylib
