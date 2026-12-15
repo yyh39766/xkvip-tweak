@@ -1,1 +1,12 @@
-name: CI Checkon:  push:    branches: ['**']jobs:  check:    runs-on: ubuntu-latest    steps:      - name: Hello        run: echo ok
+name: CI Check
+
+on:
+  push:
+    branches: ['**']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hello
+        run: echo ok
