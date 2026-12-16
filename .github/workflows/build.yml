@@ -49,10 +49,10 @@ jobs:
           echo "CLANG=$CLANG"
           SDK=$(ls -d ~/sdks/iPhoneOS*.sdk | head -1)
           echo "SDK=$SDK"
-          "$CLANG" -arch arm64 \
+          "$CLANG" -target arm64-apple-ios15.0 \
             -isysroot "$SDK" \
-            -miphoneos-version-min=15.0 \
             -fobjc-arc \
+            -fobjc-runtime=ios-15.0 \
             -dynamiclib \
             -framework Foundation \
             -install_name "/usr/lib/libXKVIPTweak.dylib" \
