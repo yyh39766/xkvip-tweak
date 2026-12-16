@@ -1,10 +1,8 @@
 name: Build XKVIPTweak (Linux cross-compile)
-
 on:
   push:
     branches: [ '**' ]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,37 +10,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Install build deps
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential fakeroot rsync curl perl git libxml2 xz-utils
-
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get update -qq || sudo apt-get update -qq || true
+          sudo apt-get install -y --no-install-recommends xz-utils libxml2 ca-certificates || true
+          df -h / | tail -1
       - name: Install ldid
         run: |
-          sudo curl -fsSL -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
+          sudo curl -fsSL --retry 3 -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
           sudo chmod +x /usr/local/bin/ldid
           ldid -V || true
-
       - name: Download iOS SDK (theos/sdks)
         run: |
           mkdir -p ~/sdks && cd ~/sdks
-          curl -fsSL -o iPhoneOS15.6.sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz
+          curl -fsSL --retry 3 -o iPhoneOS15.6.sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz
           tar -xf iPhoneOS15.6.sdk.tar.xz
           ls -d ~/sdks/*.sdk
-
       - name: Download theos Linux toolchain (L1ghtmann llvm-project)
         run: |
           mkdir -p ~/theos/toolchain/linux/iphone
-          curl -fsSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C ~/theos/toolchain/
+          curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C ~/theos/toolchain/
           find ~/theos/toolchain -maxdepth 4 -name clang
-
       - name: Preflight toolchain
         run: |
           CLANG=$(find ~/theos/toolchain -name clang -type f | head -1)
           echo "CLANG=$CLANG"
           "$CLANG" --version || (sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 && "$CLANG" --version)
-
       - name: Compile dylib
         run: |
           set -euo pipefail
@@ -62,7 +56,6 @@ jobs:
           ldid -S libXKVIPTweak.dylib
           file libXKVIPTweak.dylib
           ls -la libXKVIPTweak.dylib
-
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
         with:
