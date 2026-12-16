@@ -16,9 +16,9 @@ jobs:
       - name: Install build deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang xz-utils git curl
+          sudo apt-get install -y build-essential fakeroot rsync curl perl git libxml2 xz-utils
 
-      - name: Install ldid (theos prebuilt)
+      - name: Install ldid
         run: |
           sudo curl -fsSL -o /usr/local/bin/ldid https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64
           sudo chmod +x /usr/local/bin/ldid
@@ -26,27 +26,34 @@ jobs:
 
       - name: Download iOS SDK (theos/sdks)
         run: |
-          git clone --depth 1 https://github.com/theos/sdks.git ~/sdks
-          ls ~/sdks
+          mkdir -p ~/sdks && cd ~/sdks
+          curl -fsSL -o iPhoneOS15.6.sdk.tar.xz https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS15.6.sdk.tar.xz
+          tar -xf iPhoneOS15.6.sdk.tar.xz
+          ls -d ~/sdks/*.sdk
 
-      - name: Download theos Linux toolchain
+      - name: Download theos Linux toolchain (L1ghtmann llvm-project)
         run: |
-          mkdir -p ~/toolchain && cd ~/toolchain
-          curl -fsSL -o tc.tar.xz https://github.com/theos/toolchain_linux/releases/download/2024-05-02/toolchain_linux_x86_64.tar.xz
-          tar -xf tc.tar.xz
-          find . -name "clang" -type f
+          mkdir -p ~/theos/toolchain/linux/iphone
+          curl -fsSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C ~/theos/toolchain/
+          find ~/theos/toolchain -maxdepth 4 -name clang
+
+      - name: Preflight toolchain
+        run: |
+          CLANG=$(find ~/theos/toolchain -name clang -type f | head -1)
+          echo "CLANG=$CLANG"
+          "$CLANG" --version || (sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 && "$CLANG" --version)
 
       - name: Compile dylib
         run: |
           set -euo pipefail
-          TC=~/toolchain
-          SDK=$(find ~/sdks -maxdepth 1 -name "iPhoneOS*.sdk" | head -1)
-          echo "SDK=$SDK"
-          CLANG=$(find $TC -name "clang" -type f | head -1)
+          CLANG=$(find ~/theos/toolchain -name clang -type f | head -1)
           echo "CLANG=$CLANG"
-          $CLANG -arch arm64 \
+          SDK=$(ls -d ~/sdks/iPhoneOS*.sdk | head -1)
+          echo "SDK=$SDK"
+          "$CLANG" -arch arm64 \
             -isysroot "$SDK" \
             -miphoneos-version-min=15.0 \
+            -fobjc-arc \
             -dynamiclib \
             -framework Foundation \
             -install_name "/usr/lib/libXKVIPTweak.dylib" \
