@@ -13,8 +13,9 @@ jobs:
       - name: Install build deps
         run: |
           sudo rm -rf /var/lib/apt/lists/*
-          sudo apt-get update -qq || sudo apt-get update -qq || true
+          sudo apt-get update -qq || true
           sudo apt-get install -y --no-install-recommends xz-utils libxml2 ca-certificates || true
+          sudo apt-get install -y --no-install-recommends libtinfo5 || true
           df -h / | tail -1
       - name: Install ldid
         run: |
@@ -31,16 +32,20 @@ jobs:
         run: |
           mkdir -p ~/theos/toolchain/linux/iphone
           curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJ -C ~/theos/toolchain/
-          find ~/theos/toolchain -maxdepth 4 -name clang
+          ls ~/theos/toolchain/linux/iphone/bin | head -20
       - name: Preflight toolchain
         run: |
-          CLANG=$(find ~/theos/toolchain -name clang -type f | head -1)
-          echo "CLANG=$CLANG"
-          "$CLANG" --version || (sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 && "$CLANG" --version)
+          TC=~/theos/toolchain/linux/iphone
+          ls -la $TC/bin/clang*
+          file $TC/bin/clang-11
+          sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 || true
+          LD_LIBRARY_PATH=$TC/lib $TC/bin/clang-11 --version
       - name: Compile dylib
         run: |
           set -euo pipefail
-          CLANG=$(find ~/theos/toolchain -name clang -type f | head -1)
+          TC=~/theos/toolchain/linux/iphone
+          CLANG=$TC/bin/clang-11
+          export LD_LIBRARY_PATH=$TC/lib
           echo "CLANG=$CLANG"
           SDK=$(ls -d ~/sdks/iPhoneOS*.sdk | head -1)
           echo "SDK=$SDK"
